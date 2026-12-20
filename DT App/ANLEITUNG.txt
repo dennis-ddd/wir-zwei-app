@@ -1,7 +1,7 @@
 Wir zwei – App für euch beide
 =============================
 
-Stand: 17.11.2026, 23:50
+Stand: 20.12.2026, Version 2.8
 
 Was ist drin
 - index.html            die App
@@ -14,6 +14,12 @@ Was die App kann
 - Events: zeigt Tage, an denen ihr beide frei habt, und warnt, wenn ein Event mit einem Dienst kollidiert.
 - Haushalt: Ihr meldet selbst, was ihr erledigt habt („Geschirrspüler ausgeräumt“). Der andere sieht es sofort.
   Aufgaben, die gemacht werden müssen, tragt ihr selbst ein. Die App gibt keine Aufgaben vor.
+- Erinnerungen auf „Heute“: Dienst morgen, Event heute/morgen, „Morgen habt ihr beide frei“ und offene
+  Einkäufe, wenn der andere einkaufen geht. Meldungen gibt es nur, solange die App läuft (kein Push-Server).
+- Kalender-Export: Dienste und Events als .ics-Datei für den Handy-Kalender (Einstellungen, Dienstplan,
+  Events oder einzeln beim Bearbeiten). Zeiten Europe/Berlin, Datei ist eine Momentaufnahme.
+- Sicherung: Alle gemeinsamen Daten als JSON-Datei herunterladen und mit Vorschau wieder einspielen,
+  wahlweise zusammenführen oder ersetzen (Einstellungen > Sicherung).
 
 ------------------------------------------------------------
 1. App online stellen (GitHub Pages, wie beim Handstand-Coach)
@@ -33,8 +39,27 @@ Wenn du die App zum ersten Mal öffnest und eure Namen eingibst, verbindet sie s
 Danach: Zahnrad > "Einladungslink teilen" > Link an deine Freundin schicken.
 Sie öffnet ihn, tippt auf ihren Namen, fertig.
 
-Falls oben "Nur auf diesem Handy gespeichert" steht: In Firebase unter Realtime Database > Regeln
-prüfen, ob dieser Text dort steht und veröffentlicht ist:
+Falls oben "Nur auf diesem Handy gespeichert" steht, zuerst in der App Zahnrad > Verbinden versuchen.
+
+Empfohlene gehärtete Regeln (einmalig selbst in Firebase eintragen):
+Sie lassen euer bestehendes Paar und den Einladungslink weiter funktionieren, verbieten aber das
+Anlegen neuer Paare. Dadurch kann niemand die Datenbank mit fremden Daten zumüllen. Gelesen werden
+kann nur mit dem langen Code aus dem Einladungslink. Zusätzlich werden bekannte Bereiche, Feldtypen
+und Obergrenzen geprüft.
+
+Klickfolge:
+1. Firebase-Konsole öffnen (console.firebase.google.com) und das Projekt der App wählen.
+2. Links Build > Realtime Database öffnen.
+3. Oben den Reiter Regeln wählen.
+4. Den kompletten vorhandenen Text durch die Regeln unten ersetzen.
+5. Veröffentlichen klicken.
+6. Danach auf beiden Handys testen: z. B. einen Einkaufsartikel eintragen und prüfen, ob er auf dem
+   anderen Handy ankommt.
+
+Wichtig: Mit diesen Regeln kann kein neues Paar mehr angelegt werden. Nur falls ihr euch irgendwann
+komplett neu verbinden müsstet (neuer Code), die Zeile mit "data.exists()" vorübergehend durch
+"$code.length >= 20 && $code.length <= 64" ersetzen, neu verbinden und danach wieder die gesperrte
+Fassung unten veröffentlichen.
 
 {
   "rules": {
@@ -42,14 +67,212 @@ prüfen, ob dieser Text dort steht und veröffentlicht ist:
     ".write": false,
     "paare": {
       "$code": {
-        ".read": "$code.length >= 20",
-        ".write": "$code.length >= 20"
+        "$other": {
+          ".validate": false
+        },
+        ".read": "$code.length >= 20 && $code.length <= 64",
+        ".validate": "newData.hasChild('people')",
+        ".write": "data.exists() && $code.length >= 20 && $code.length <= 64",
+        "bucket": {
+          ".validate": "newData.numChildren() <= 2000"
+        },
+        "events": {
+          "$id": {
+            "$other": {
+              ".validate": false
+            },
+            ".validate": "newData.hasChildren(['title', 'date'])",
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "by": {
+              ".validate": "newData.val() === 'p1' || newData.val() === 'p2'"
+            },
+            "date": {
+              ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+            },
+            "editedBy": {
+              ".validate": "newData.val() === 'p1' || newData.val() === 'p2'"
+            },
+            "note": {
+              ".validate": "newData.isString() && newData.val().length <= 2000"
+            },
+            "time": {
+              ".validate": "newData.isString() && newData.val().length <= 5"
+            },
+            "title": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 300"
+            },
+            "who": {
+              ".validate": "newData.val() === 'both' || newData.val() === 'p1' || newData.val() === 'p2'"
+            }
+          },
+          ".validate": "newData.numChildren() <= 2000"
+        },
+        "feedback": {
+          ".validate": "newData.numChildren() <= 100"
+        },
+        "flags": {
+          ".validate": "newData.numChildren() <= 20"
+        },
+        "games": {
+          ".validate": "newData.numChildren() <= 20"
+        },
+        "gifts": {
+          ".validate": "newData.numChildren() <= 2"
+        },
+        "ideas": {
+          ".validate": "newData.numChildren() <= 2000"
+        },
+        "log": {
+          "$id": {
+            "$other": {
+              ".validate": false
+            },
+            ".validate": "newData.hasChild('title')",
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "by": {
+              ".validate": "newData.val() === 'p1' || newData.val() === 'p2'"
+            },
+            "note": {
+              ".validate": "newData.isString() && newData.val().length <= 1000"
+            },
+            "title": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 300"
+            }
+          },
+          ".validate": "newData.numChildren() <= 5000"
+        },
+        "notes": {
+          ".validate": "newData.numChildren() <= 2"
+        },
+        "people": {
+          "$p": {
+            "$other": {
+              ".validate": false
+            },
+            ".validate": "($p === 'p1' || $p === 'p2') && newData.hasChild('name')",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80"
+            }
+          },
+          ".validate": "newData.hasChildren(['p1', 'p2'])"
+        },
+        "recipes": {
+          ".validate": "newData.numChildren() <= 1000"
+        },
+        "shifts": {
+          "$id": {
+            "$other": {
+              ".validate": false
+            },
+            ".validate": "$id.matches(/^p[12]_[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.hasChild('type')",
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "by": {
+              ".validate": "newData.val() === 'p1' || newData.val() === 'p2'"
+            },
+            "from": {
+              ".validate": "newData.isString() && newData.val().length <= 5"
+            },
+            "note": {
+              ".validate": "newData.isString() && newData.val().length <= 1000"
+            },
+            "to": {
+              ".validate": "newData.isString() && newData.val().length <= 5"
+            },
+            "type": {
+              ".validate": "newData.isString() && (newData.val() === 'Früh' || newData.val() === 'Spät' || newData.val() === 'Nacht' || newData.val() === 'Dienstreise' || newData.val() === 'Mainz' || newData.val() === 'Auftritt' || newData.val() === 'Frei' || newData.val() === 'Urlaub' || newData.val() === 'Eigene')"
+            }
+          },
+          ".validate": "newData.numChildren() <= 5000"
+        },
+        "shop": {
+          "$id": {
+            "$other": {
+              ".validate": false
+            },
+            ".validate": "newData.hasChild('name')",
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "by": {
+              ".validate": "newData.val() === 'p1' || newData.val() === 'p2'"
+            },
+            "done": {
+              ".validate": "newData.isBoolean()"
+            },
+            "doneAt": {
+              ".validate": "newData.isNumber()"
+            },
+            "doneBy": {
+              ".validate": "newData.val() === 'p1' || newData.val() === 'p2'"
+            },
+            "name": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 300"
+            },
+            "qty": {
+              ".validate": "newData.isString() && newData.val().length <= 100"
+            }
+          },
+          ".validate": "newData.numChildren() <= 2000"
+        },
+        "shopHist": {
+          ".validate": "newData.numChildren() <= 2000"
+        },
+        "shopping": {
+          ".validate": "newData.numChildren() <= 2"
+        },
+        "status": {
+          ".validate": "newData.numChildren() <= 2"
+        },
+        "stock": {
+          ".validate": "newData.numChildren() <= 2000"
+        },
+        "todos": {
+          "$id": {
+            "$other": {
+              ".validate": false
+            },
+            ".validate": "newData.hasChild('title')",
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "by": {
+              ".validate": "newData.val() === 'p1' || newData.val() === 'p2'"
+            },
+            "due": {
+              ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+            },
+            "every": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 365"
+            },
+            "lastBy": {
+              ".validate": "newData.val() === 'p1' || newData.val() === 'p2'"
+            },
+            "lastDone": {
+              ".validate": "newData.isNumber()"
+            },
+            "title": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 300"
+            }
+          },
+          ".validate": "newData.numChildren() <= 2000"
+        },
+        "watch": {
+          ".validate": "newData.numChildren() <= 2000"
+        },
+        "wishes": {
+          ".validate": "newData.numChildren() <= 2"
+        }
       }
     }
   }
 }
-
-Danach in der App: Zahnrad > Verbinden.
+Danach in der App: Zahnrad > Verbinden (nur falls die Verbindung getrennt war).
 
 ------------------------------------------------------------
 3. Auf dem Handy installieren
@@ -60,8 +283,17 @@ Danach in der App: Zahnrad > Verbinden.
 
 Offline: Einträge ohne Internet werden gespeichert und automatisch nachgereicht.
 
-Benachrichtigungen: Wenn der andere etwas einträgt, erscheint eine Meldung, solange die App offen ist
-oder kurz im Hintergrund läuft. Echte Push-Nachrichten bei geschlossener App bräuchten einen zusätzlichen Server.
+Benachrichtigungen: Wenn der andere etwas einträgt oder eine Erinnerung fällig ist, erscheint eine Meldung,
+solange die App offen ist oder kurz im Hintergrund läuft. Erinnerungen stehen außerdem oben auf „Heute“
+und lassen sich in den Einstellungen abschalten. Echte Push-Nachrichten bei geschlossener App bräuchten
+einen zusätzlichen Server und sind nicht eingebaut.
+
+Sicherung und Kalender:
+- Einstellungen > Sicherung: alle gemeinsamen Daten als JSON-Datei herunterladen. Beim Einspielen zeigt
+  die App erst eine Vorschau; ihr könnt zusammenführen oder ersetzen. Auf Wunsch lädt sie vorher
+  automatisch eine Sicherung der aktuellen Daten herunter.
+- Einstellungen > Kalender, im Dienstplan, bei Events oder einzeln beim Bearbeiten: .ics-Datei
+  herunterladen und in den Handy-Kalender übernehmen. Spätere Änderungen neu exportieren.
 
 Lokal testen am Computer
 Im Ordner: python3 -m http.server 8000   dann http://localhost:8000 öffnen.
