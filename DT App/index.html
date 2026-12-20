@@ -1,17 +1,18 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#F5F6FA"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Wir zwei"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F5F6FA"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111318"><meta name="color-scheme" content="light dark">
+<script>/* Theme schon vor dem ersten Zeichnen setzen, damit Status- und Navigationsleiste nicht hell aufblitzen */try{var _t=JSON.parse(localStorage.getItem("wz_theme")||'"auto"'),_d=_t==="dark"||(_t==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.setAttribute("data-theme",_d?"dark":"light");document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.setAttribute("content",_d?"#111318":"#F5F6FA")})}catch(e){}</script><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Wir zwei"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Wir zwei</title>
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#F5F6FA;--card:#fff;--ink:#1B1E2B;--mute:#5B6172;--line:#E3E6EE;--line2:#D5D8E1;
+:root{color-scheme:light;--bg:#F5F6FA;--card:#fff;--ink:#1B1E2B;--mute:#5B6172;--line:#E3E6EE;--line2:#D5D8E1;
 --a:#2F5BD8;--at:#E5ECFC;--ai:#1E3A8A;--b:#B9470B;--bt:#FCEBDD;--bi:#7C2D07;
 --ok:#157347;--soft:#F0F1F5;--soft2:#E9EBF1;--solid:#1B1E2B;--onsolid:#fff;--hero:#1B1E2B;--okt2:#EAF7EF;--badt:#FDECEC;--warnt2:#FFF7E6;--secret:#F3EEFB;--pin:#FFF7D1;--starbg:#FFF7E0;--okt:#DFF3E8;--oki:#0F5132;--warn:#8A3A00;--warnt:#FFF1D6;--danger:#A61B1B;
 --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box}[hidden]{display:none!important}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg)}html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--a);outline-offset:2px}
@@ -106,7 +107,7 @@ textarea.f{height:72px;padding:12px 14px;resize:none}
 .logitem .txt{flex:1;font-size:14px;font-weight:600;min-width:0;overflow-wrap:anywhere}.logitem .txt small{display:block;font-size:12px;color:var(--mute)}
 .logitem time{font-size:12px;color:var(--mute);font-weight:700}
 /* Nav */
-nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 4px calc(var(--safe-b) + 8px);z-index:10}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 4px calc(max(var(--safe-b),14px) + 8px);z-index:10}
 nav.tabs button{border:0;background:none;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;min-width:52px;flex:1;max-width:80px;min-height:52px;justify-content:center;position:relative}
 nav.tabs button[aria-current=page]{color:var(--ink);font-weight:800}
 nav.tabs button[aria-current=page] svg{stroke-width:2.3}
@@ -337,7 +338,7 @@ details.more summary::before{content:"▸";display:inline-block;transition:trans
 
 <script>
 "use strict";
-var APP_VER = "2.8";
+var APP_VER = "2.8.1";
 var APP_VERSION = APP_VER + " · 20.12.2026";
 /* Eure Datenbank. Neue App-Installationen verbinden sich automatisch damit. */
 var DEFAULT_DB = "https://theresdennis-default-rtdb.europe-west1.firebasedatabase.app";
@@ -1755,6 +1756,7 @@ function openStoryRead(id) {
 /* ---------- UPDATES + FEEDBACK ---------- */
 /* Bei jedem Update: APP_VER erhöhen und oben in CHANGES eintragen, was neu ist. */
 var CHANGES = {
+  "2.8.1": ["Die weiße Leiste ganz unten ist weg: Die App läuft jetzt im Vollbild, die Android-Leiste erscheint nur noch beim Wischen vom Rand. Falls sie doch sichtbar ist, passt sie sich ans helle oder dunkle Aussehen an. Wichtig: Dafür die App einmal vom Startbildschirm löschen und neu installieren, sonst bleibt die alte Leiste"],
   "2.8": ["Sicherung: Alle gemeinsamen Daten als Datei herunterladen und mit Vorschau wieder einspielen, wahlweise zusammenführen oder ersetzen (Einstellungen › Sicherung)", "Kalender-Export: Dienste und Events als .ics-Datei für den Handy-Kalender, einzeln oder alles zusammen", "Erinnerungen auf „Heute“: Dienst morgen, Event heute oder morgen, „Morgen habt ihr beide frei“ und offene Einkäufe, wenn der andere einkaufen geht", "Alles bleibt wie bisher: gleiche Daten, gleicher Einladungslink, alte und neue Version synchronisieren weiter miteinander"],
   "2.7": ["Gelöscht? Unten erscheint „Rückgängig“", "Lange auf einen Eintrag drücken zum Bearbeiten: Einkauf, Haushalt, Aufgaben, Ideen, Wunschliste, Geschenke", "Dunkelmodus (Einstellungen › Aussehen)", "Einkaufsmodus: große Häkchen, nach Gängen sortiert, der andere sieht, dass du einkaufen bist", "Schnell nochmal kaufen: häufige Sachen mit einem Tipp auf die Liste", "Wiederkehrende Aufgaben im Haushalt, die ihr selbst festlegt", "Alte Einträge räumt die App automatisch auf, und sie startet schneller"],
   "2.6": ["Neu: Zettel an den anderen. Oben rechts auf „Heute“ schreiben, er klebt dann beim anderen ganz oben", "„Zuletzt erledigt“ ist jetzt nur noch eine Zeile", "Events aufgeräumt: nur noch Termine und Irgendwann. Serien und Geschenke stecken jetzt in „Irgendwann“"],
@@ -1918,7 +1920,9 @@ var themeMode = LS.get("theme", "auto");
 function applyTheme() {
   var dark = themeMode === "dark" || (themeMode === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
-  var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", dark ? "#111318" : "#F5F6FA");
+  /* Alle theme-color-Metas setzen (hell/dunkel), damit auch die Android-Navigationsleiste der installierten App die Theme-Farbe übernimmt statt weiß zu bleiben */
+  document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.setAttribute("content", dark ? "#111318" : "#F5F6FA"); });
+  var cs = document.querySelector('meta[name="color-scheme"]'); if (cs) cs.setAttribute("content", dark ? "dark" : "light");
 }
 applyTheme();
 try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme); } catch (e) {}
