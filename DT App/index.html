@@ -122,6 +122,33 @@ nav.tabs button[aria-current=page] svg{stroke-width:2.3}
 .actions{display:grid;grid-template-columns:1fr 2fr;gap:10px}.actions.one{grid-template-columns:1fr}
 .setup{position:fixed;inset:0;z-index:40;background:var(--bg);overflow:auto}
 .setup .view{padding-bottom:40px}
+/* Edge-Case-Fix (Kleinpaket A): lange Namen kuerzen statt Layout sprengen, Riesenschrift darf wachsen */
+html,body{overflow-x:clip}
+.truncate{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hero{overflow:hidden}
+.tile .muted,.tile .t{overflow-wrap:anywhere}
+.top>div:first-child{flex:1 1 220px;min-width:0}
+.top>.row{flex-shrink:0}
+.top{flex-wrap:wrap}
+.wk{flex-shrink:0}
+#h-hello{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status>span{min-width:0;overflow-wrap:anywhere}
+.status>span.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dhead>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dhead .dot{flex-shrink:0}
+.shiftrow>span{min-width:0}
+.shiftrow b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg button{min-width:0}
+.btn{min-width:0;height:auto;min-height:52px}
+.btn.big{height:auto;min-height:60px}
+.seg button{height:auto;min-height:44px}
+input.f,select.f{height:auto;min-height:48px}
+.card,.tile,.help,.muted,.hero,.updline,.ldt,.cell{overflow-wrap:anywhere}
+.heroline>div{min-width:0}
+.herot{overflow-wrap:anywhere}
+.btn{overflow-wrap:anywhere;text-align:center}
+nav.tabs button{min-width:0;overflow:hidden;padding:0 2px;overflow-wrap:anywhere;word-break:break-word}
+nav.tabs .navlong{max-width:100%}
 .toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--safe-t) + 12px);background:var(--hero);color:#fff;padding:12px 16px;border-radius:14px;font-size:14px;font-weight:600;z-index:50;max-width:90vw;box-shadow:0 6px 20px rgba(0,0,0,.2)}
 .help{font-size:13px;color:var(--mute);line-height:1.5;margin:0}.help code{background:var(--soft2);padding:1px 5px;border-radius:5px;font-size:12px}
 details.card summary{font-weight:700;cursor:pointer}
@@ -338,8 +365,8 @@ details.more summary::before{content:"▸";display:inline-block;transition:trans
 
 <script>
 "use strict";
-var APP_VER = "2.8.1";
-var APP_VERSION = APP_VER + " · 20.12.2026";
+var APP_VER = "2.8.2";
+var APP_VERSION = APP_VER + " · 28.12.2026";
 /* Eure Datenbank. Neue App-Installationen verbinden sich automatisch damit. */
 var DEFAULT_DB = "https://theresdennis-default-rtdb.europe-west1.firebasedatabase.app";
 var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -370,9 +397,20 @@ function save() { treeGen++; LS.set("tree", tree); LS.set("queue", queue); LS.se
 function me() { return cfg.me || "p1"; }
 function other(p) { return (p || me()) === "p1" ? "p2" : "p1"; }
 function person(p) { var x = (tree.people || {})[p]; return { name: (x && x.name) || (p === "p1" ? "Person 1" : "Person 2") }; }
+/* Namen beim Speichern hart begrenzen (maxlength allein ist umgehbar, z. B. per Backup/Sync):
+   Steuerzeichen raus, Whitespace zusammenfassen, max. 24 Zeichen, Emoji/ZWJ-Sequenzen nie zerschneiden. */
+var NAME_MAX = 24;
+function cleanName(s) {
+  s = String(s == null ? "" : s).replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim();
+  var teile;
+  try { teile = Array.from(new Intl.Segmenter("de", { granularity: "grapheme" }).segment(s), function (x) { return x.segment; }); }
+  catch (e) { teile = Array.from(s); }
+  return teile.slice(0, NAME_MAX).join("").trim();
+}
+function firstChar(s) { var c = cleanName(s); try { var it = new Intl.Segmenter("de", { granularity: "grapheme" }).segment(c); var f = it[Symbol.iterator]().next(); return f.done ? "?" : f.value.segment; } catch (e) { return Array.from(c)[0] || "?"; } }
 function nm(p) { return p === me() ? "Du" : person(p).name; }
 function von(p) { return p === me() ? "dir" : person(p).name; }
-function av(p, lg) { return '<span class="av av-' + p + (lg ? " lg" : "") + '" aria-hidden="true">' + esc(person(p).name.charAt(0).toUpperCase()) + "</span>"; }
+function av(p, lg) { return '<span class="av av-' + p + (lg ? " lg" : "") + '" aria-hidden="true">' + esc(firstChar(person(p).name).toUpperCase()) + "</span>"; }
 function coll(k) { return tree[k] || {}; }
 function entries(k) { var o = coll(k); return Object.keys(o).map(function (id) { var v = o[id]; v = Object.assign({}, v); v.id = id; return v; }); }
 
@@ -554,9 +592,9 @@ function isNew(v, area) { return v.by && v.by !== me() && (v.at || 0) > (viewSin
 function updateStatus() {
   var el = $("#h-status"); if (!el) return;
   var html;
-  if (!synced()) html = '<button class="status local" data-act="settings"><i></i>Nur auf diesem Handy gespeichert. Hier tippen, um euch zu verbinden.</button>';
-  else if (online === "ok" && !queue.length) html = '<div class="status ok"><i></i>Verbunden mit ' + esc(person(other()).name) + '</div>';
-  else html = '<div class="status off"><i></i>' + (queue.length ? "Offline. " + queue.length + " Änderung" + (queue.length > 1 ? "en werden" : " wird") + " nachgereicht." : "Verbindung wird aufgebaut …") + "</div>";
+  if (!synced()) html = '<button class="status local" data-act="settings"><i></i><span>Nur auf diesem Handy gespeichert. Hier tippen, um euch zu verbinden.</span></button>';
+  else if (online === "ok" && !queue.length) html = '<div class="status ok"><i></i><span class="truncate">Verbunden mit ' + esc(person(other()).name) + '</span></div>';
+  else html = '<div class="status off"><i></i><span>' + (queue.length ? "Offline. " + queue.length + " Änderung" + (queue.length > 1 ? "en werden" : " wird") + " nachgereicht." : "Verbindung wird aufgebaut …") + "</span></div>";
   if (el.innerHTML !== html) el.innerHTML = html;
   var b = $("[data-act=settings]", el); if (b) b.onclick = openSettings;
 }
@@ -1756,6 +1794,7 @@ function openStoryRead(id) {
 /* ---------- UPDATES + FEEDBACK ---------- */
 /* Bei jedem Update: APP_VER erhöhen und oben in CHANGES eintragen, was neu ist. */
 var CHANGES = {
+  "2.8.2": ["Namen sind jetzt auf 24 Zeichen begrenzt und werden überall sauber gekürzt angezeigt, statt das Layout zu sprengen — auch bei sehr langen Namen, Emoji-Ketten und großer Systemschrift. Datenmodell, Sync und Einladungslink unverändert, alte und neue Version synchronisieren weiter miteinander"],
   "2.8.1": ["Die weiße Leiste ganz unten ist weg: Die App läuft jetzt im Vollbild, die Android-Leiste erscheint nur noch beim Wischen vom Rand. Falls sie doch sichtbar ist, passt sie sich ans helle oder dunkle Aussehen an. Wichtig: Dafür die App einmal vom Startbildschirm löschen und neu installieren, sonst bleibt die alte Leiste"],
   "2.8": ["Sicherung: Alle gemeinsamen Daten als Datei herunterladen und mit Vorschau wieder einspielen, wahlweise zusammenführen oder ersetzen (Einstellungen › Sicherung)", "Kalender-Export: Dienste und Events als .ics-Datei für den Handy-Kalender, einzeln oder alles zusammen", "Erinnerungen auf „Heute“: Dienst morgen, Event heute oder morgen, „Morgen habt ihr beide frei“ und offene Einkäufe, wenn der andere einkaufen geht", "Alles bleibt wie bisher: gleiche Daten, gleicher Einladungslink, alte und neue Version synchronisieren weiter miteinander"],
   "2.7": ["Gelöscht? Unten erscheint „Rückgängig“", "Lange auf einen Eintrag drücken zum Bearbeiten: Einkauf, Haushalt, Aufgaben, Ideen, Wunschliste, Geschenke", "Dunkelmodus (Einstellungen › Aussehen)", "Einkaufsmodus: große Häkchen, nach Gängen sortiert, der andere sieht, dass du einkaufen bist", "Schnell nochmal kaufen: häufige Sachen mit einem Tipp auf die Liste", "Wiederkehrende Aufgaben im Haushalt, die ihr selbst festlegt", "Alte Einträge räumt die App automatisch auf, und sie startet schneller"],
@@ -2217,8 +2256,8 @@ function cleanUrl(u) { u = String(u || "").trim().replace(/\/+$/, ""); if (!/^ht
 
 function openSettings() {
   var html = '<div class="grab"></div><div class="ph"><h2>Einstellungen</h2><button class="icon" data-close aria-label="Schließen">' + ICON_X + "</button></div>";
-  html += '<section class="card"><h2>Namen</h2><div class="grid2"><div class="fl"><label for="st-n1">Blau</label><input class="f" id="st-n1" value="' + esc(person("p1").name) + '"></div><div class="fl"><label for="st-n2">Orange</label><input class="f" id="st-n2" value="' + esc(person("p2").name) + '"></div></div>';
-  html += '<div class="fl"><span class="lab">Wer benutzt dieses Handy?</span><div class="seg" id="st-me">' + ["p1", "p2"].map(function (x) { return '<button type="button" data-p="' + x + '" aria-pressed="' + (me() === x) + '">' + av(x) + esc(person(x).name) + "</button>"; }).join("") + '</div></div><button class="btn sec" id="st-names">Namen speichern</button></section>';
+  html += '<section class="card"><h2>Namen</h2><div class="grid2"><div class="fl"><label for="st-n1">Blau</label><input class="f" id="st-n1" maxlength="24" value="' + esc(person("p1").name) + '"></div><div class="fl"><label for="st-n2">Orange</label><input class="f" id="st-n2" maxlength="24" value="' + esc(person("p2").name) + '"></div></div>';
+  html += '<div class="fl"><span class="lab">Wer benutzt dieses Handy?</span><div class="seg" id="st-me">' + ["p1", "p2"].map(function (x) { return '<button type="button" data-p="' + x + '" aria-pressed="' + (me() === x) + '">' + av(x) + '<span class="truncate">' + esc(person(x).name) + "</span></button>"; }).join("") + '</div></div><button class="btn sec" id="st-names">Namen speichern</button></section>';
   html += '<section class="card"><h2>Gemeinsam nutzen</h2>';
   if (synced()) {
     html += '<div class="status ' + (online === "ok" ? "ok" : "off") + '"><i></i>' + (online === "ok" ? "Verbunden" : "Gerade keine Verbindung") + "</div>";
@@ -2242,7 +2281,7 @@ function openSettings() {
   var meSel = me();
   $$("#st-me button").forEach(function (b) { b.onclick = function () { meSel = b.getAttribute("data-p"); $$("#st-me button").forEach(function (x) { x.setAttribute("aria-pressed", x === b); }); }; });
   $("#st-names").onclick = function () {
-    var n1 = $("#st-n1").value.trim() || "Person 1", n2 = $("#st-n2").value.trim() || "Person 2";
+    var n1 = cleanName($("#st-n1").value) || "Person 1", n2 = cleanName($("#st-n2").value) || "Person 2";
     write("people", { p1: { name: n1 }, p2: { name: n2 } }); cfg.me = meSel; save(); closeSheet(); render(); toast("Gespeichert");
   };
   if (synced()) {
@@ -2279,11 +2318,11 @@ function copy(t) { function fb() { var i = document.createElement("textarea"); i
 /* ---------- Ersteinrichtung + Beitreten ---------- */
 function showSetup() {
   var html = '<h1 style="font-size:34px">Wir zwei</h1><p class="help" style="font-size:15px">Dienstpläne, Einkaufsliste, Events und Haushalt, gemeinsam für euch beide.</p>';
-  html += '<section class="card"><div class="fl"><label for="su-n1">Dein Name</label><input class="f" id="su-n1" autocomplete="given-name"></div><div class="fl"><label for="su-n2">Name deiner Partnerin / deines Partners</label><input class="f" id="su-n2"></div><button class="btn" id="su-go">Los geht\'s</button></section>';
+  html += '<section class="card"><div class="fl"><label for="su-n1">Dein Name</label><input class="f" id="su-n1" maxlength="24" autocomplete="given-name"></div><div class="fl"><label for="su-n2">Name deiner Partnerin / deines Partners</label><input class="f" id="su-n2" maxlength="24"></div><button class="btn" id="su-go">Los geht\'s</button></section>';
   html += '<section class="card"><h2>Schon eingeladen?</h2><div class="fl"><label for="su-inv">Einladungslink einfügen</label><input class="f" id="su-inv" autocapitalize="off"></div><button class="btn sec" id="su-join">Beitreten</button></section>';
   $("#setup-body").innerHTML = html; $("#setup").hidden = false;
   $("#su-go").onclick = function () {
-    var n1 = $("#su-n1").value.trim(), n2 = $("#su-n2").value.trim(); if (!n1 || !n2) { toast("Bitte beide Namen eintragen"); return; }
+    var n1 = cleanName($("#su-n1").value), n2 = cleanName($("#su-n2").value); if (!n1 || !n2) { toast("Bitte beide Namen eintragen"); return; }
     tree.people = { p1: { name: n1 }, p2: { name: n2 } }; cfg.me = "p1"; save(); $("#setup").hidden = true; show("heute");
     if (DEFAULT_DB && !synced()) connectTo(DEFAULT_DB, function () { toast("Verbunden. Einladungslink unter Einstellungen teilen."); }, function () {});
   };
@@ -2295,7 +2334,7 @@ function startJoin(o) {
   fetch(u + "/paare/" + o.c + ".json").then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (data) {
     if (!data || !data.people) throw new Error("leer");
     var html = '<h1>Wer bist du?</h1><p class="help" style="font-size:15px">Dieses Handy wird mit eurer gemeinsamen App verbunden. Was hier vorher gespeichert war, wird ersetzt.</p><div style="display:flex;flex-direction:column;gap:10px">';
-    ["p1", "p2"].forEach(function (p) { html += '<button class="btn sec big" data-p="' + p + '" style="justify-content:flex-start">' + '<span class="av av-' + p + ' lg">' + esc(((data.people[p] || {}).name || "?").charAt(0).toUpperCase()) + "</span>" + esc((data.people[p] || {}).name || p) + "</button>"; });
+    ["p1", "p2"].forEach(function (p) { html += '<button class="btn sec big" data-p="' + p + '" style="justify-content:flex-start">' + '<span class="av av-' + p + ' lg">' + esc(firstChar((data.people[p] || {}).name || "?").toUpperCase()) + '</span><span class="truncate" style="flex:1;text-align:left">' + esc((data.people[p] || {}).name || p) + "</span></button>"; });
     html += '</div><button class="link" id="jn-cancel">Abbrechen</button>';
     $("#setup-body").innerHTML = html;
     $$("#setup-body [data-p]").forEach(function (b) { b.onclick = function () { cfg = { me: b.getAttribute("data-p"), url: u, code: o.c }; tree = data; queue = []; var nw0 = Date.now(); seen = { dienste: nw0, einkauf: nw0, events: nw0, haushalt: nw0 }; LS.set("seen", seen); save(); $("#setup").hidden = true; connect(); show("heute"); toast("Verbunden"); }; });
